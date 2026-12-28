@@ -21,7 +21,7 @@ function criarSom(){
   S.quadro=(st,ch,dentro)=>{if(!S.ok)return;const r=st.rpm,f=r/60*1.15+8;for(const[o,m]of no.osc)ir(o.frequency,f*m,.025);ir(no.lfo.frequency,f/2,.03);
     ir(no.mf.frequency,(dentro?260:380)+r*.16+st.gaz*900);ir(no.mg.gain,(.1+.13*st.gaz+r/7700*.07)*(dentro?1.1:1));ir(no.adf.frequency,200+r*.12);ir(no.adg.gain,.05+st.gaz*.12*r/7700);
     ir(no.tu.frequency,2200+r*.75,.2);ir(no.tug.gain,st.gaz*sm(3200,7000,r)*.014,.2);
-    const v=Math.abs(st.vf);const T=TEMA.som;ir(no.lama.fil.frequency,T.pistaF);ir(no.agua.fil.frequency,T.aguaF);ir(no.chuva.gain,ch*T.chuva);ir(no.lata.gain,ch*(dentro?T.latad:T.lata));ir(no.vento.gain,v*.005+(.15+ch)*(T.vento+T.vento*.4*Math.sin(A.currentTime*.7)+T.vento*.25*Math.sin(A.currentTime*1.9)),.3);ir(no.lama.gain,st.ar?0:st.desl*T.pista+v*T.pistaV);ir(no.agua.gain,st.sup=='poca'&&!st.ar?Math.min(.3,v*T.agua):0,.04)};
+    const v=Math.abs(st.vf);const T=TEMA.som;ir(no.lama.fil.frequency,T.pistaF);ir(no.agua.fil.frequency,T.aguaF);ir(no.chuva.gain,ch*T.chuva);ir(no.lata.gain,ch*(dentro?T.latad:T.lata));ir(no.vento.gain,v*.005+(.15+ch)*(T.vento+T.vento*.4*Math.sin(A.currentTime*.7)+T.vento*.25*Math.sin(A.currentTime*1.9)),.3);ir(no.lama.gain,st.ar?0:st.desl*T.pista+v*T.pistaV);ir(no.agua.gain,st.rio?Math.min(.34,.07+v*.02):st.sup=='poca'&&!st.ar?Math.min(.3,v*T.agua):0,.04)};
   S.rival=(d,rpm,lado)=>{if(!S.ok)return;for(const[o,m]of no.rv)ir(o.frequency,(rpm/60*1.08+6)*m,.04);ir(no.rvg.gain,d<70?.13*Math.pow(1-d/70,2):0,.1);ir(no.rvf.frequency,500+1400*Math.max(0,1-d/50));if(no.rvp.pan)ir(no.rvp.pan,lado,.1)};
   const rajada=(t,fr,q,v,dur,at=.005,pan=0,atraso=0,fim=fr)=>{if(!S.ok)return;const n=A.currentTime+atraso,s=A.createBufferSource();s.buffer=ru;s.loop=true;const b=fil(t,fr,q),e=g(0);b.frequency.setValueAtTime(fr,n);b.frequency.exponentialRampToValueAtTime(fim,n+dur);e.gain.setValueAtTime(0,n);e.gain.linearRampToValueAtTime(v,n+at);e.gain.exponentialRampToValueAtTime(.0008,n+dur);
     let u=s.connect(b).connect(e);if(A.createStereoPanner){const p=A.createStereoPanner();p.pan.value=pan;u=u.connect(p)}u.connect(mestre);s.start(n,Math.random()*2);s.stop(n+dur+.05)};
@@ -30,6 +30,7 @@ function criarSom(){
   S.batida=f=>{const v=Math.min(1,f/14);baque(120,.7*v+.15,.25);rajada('bandpass',1700,.8,.5*v,.3,.002,0,0,500);rajada('highpass',3800,1,.22*v,.5,.002,0,.04)};
   S.susp=f=>{baque(75,Math.min(.8,f*.09),.2);rajada('lowpass',500,1,Math.min(.5,f*.05),.2)};
   S.marcha=u=>{baque(190,.13,.06);if(u>0)rajada('bandpass',3400,1.4,.12,.32,.01,0,.03,1200)};
+  S.mergulho=v=>{rajada('lowpass',900,.7,.75*v,.7,.02,0,0,220);rajada('highpass',2400,.6,.3*v,.9,.03,0,.05);baque(62,.4*v,.22)};
   S.terra=()=>{rajada('lowpass',190,.8,1.5,3.4,.3,.4,0,60);rajada('bandpass',620,.6,.3,2.6,.3,.4,.2,250)};
   S.bip=f=>{if(!S.ok)return;const o=A.createOscillator(),e=g(.12),n=A.currentTime;o.type='square';o.frequency.value=f;e.gain.setValueAtTime(.12,n+.14);e.gain.linearRampToValueAtTime(0,n+.2);o.connect(e).connect(mestre);o.start();o.stop(n+.2)};
   S.pausar=p=>{if(!A)return;p?A.suspend():A.resume();};
