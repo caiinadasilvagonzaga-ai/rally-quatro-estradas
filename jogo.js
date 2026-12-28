@@ -14,6 +14,29 @@ virar();
   if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(visualViewport.scale<1.02)dispatchEvent(new Event('resize'))})}
 function telaCheia(){if(!TOQUE)return;try{const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f||document.fullscreenElement)return;Promise.resolve(f.call(e)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}}
 for(const i of['largar','denovo','repete','reini'])$(i).addEventListener('click',telaCheia);
+/* ---------- guiar inclinando o celular ---------- */
+const INC={on:false,val:0,ang:0,visto:0,sens:1},GRAUS=[34,24,16],NSENS=['baixa','média','alta'];
+try{INC.on=TOQUE&&localStorage.getItem('rally3d-dir')=='inclinar';const s=localStorage.getItem('rally3d-sens');if(s!==null&&NSENS[+s])INC.sens=+s}catch(e){}
+addEventListener('deviceorientation',e=>{if(e.beta===null||e.gamma===null)return;INC.visto=performance.now();
+  // "para cima" visto pelo aparelho; serve com o celular deitado na mão ou em pé, sem depender da bússola
+  const r=Math.PI/180,b=e.beta*r,g=e.gamma*r,ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b);
+  const so=screen.orientation,t=((so&&typeof so.angle=='number'?so.angle:window.orientation||0)+(document.body.style.transform?90:0))*r;
+  const a=Math.asin(Math.max(-1,Math.min(1,-(ux*Math.cos(t)-uy*Math.sin(t)))))/r;INC.ang+=(a-INC.ang)*.38;
+  const m=Math.abs(INC.ang),k=Math.min(1,Math.max(0,(m-2)/(GRAUS[INC.sens]-2)));INC.val=Math.sign(INC.ang)*Math.pow(k,1.15)});
+function pedirSensor(){ // o iPhone só libera o sensor depois de um toque e de uma permissão
+  const D=window.DeviceOrientationEvent;if(!D)return Promise.resolve(false);
+  if(typeof D.requestPermission!='function')return Promise.resolve(true);
+  try{return D.requestPermission().then(r=>r=='granted').catch(()=>false)}catch(e){return Promise.resolve(false)}}
+function mostrarDir(aviso){document.body.classList.toggle('incl',INC.on);document.querySelectorAll('[data-dir]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.dir=='inclinar')==INC.on));
+  document.querySelectorAll('.sens').forEach(b=>{b.hidden=!INC.on;b.textContent='Sensibilidade: '+NSENS[INC.sens]});document.querySelectorAll('.trocadir').forEach(b=>{b.hidden=!TOQUE;b.textContent='Direção: '+(INC.on?'inclinar':'botões')});
+  $('ddir').textContent=aviso||(INC.on?'Vire o celular como um volante. O freio vai para a esquerda.':'')}
+function usarDir(on,aviso){INC.on=on;INC.val=INC.ang=0;try{localStorage.setItem('rally3d-dir',on?'inclinar':'botoes')}catch(e){}mostrarDir(aviso)}
+function escolherDir(on){if(!on)return usarDir(false);usarDir(true);pedirSensor().then(ok=>ok||new Promise(r=>setTimeout(()=>r(performance.now()-INC.visto<700&&INC.visto>0),700))).then(ok=>{if(!ok&&INC.on)usarDir(false,'O celular não liberou o sensor de movimento. Ficou nos botões.')})}
+$('gdir').hidden=!TOQUE;document.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>escolherDir(b.dataset.dir=='inclinar'));
+document.querySelectorAll('.trocadir').forEach(b=>b.onclick=()=>escolherDir(!INC.on));
+document.querySelectorAll('.sens').forEach(b=>b.onclick=()=>{INC.sens=(INC.sens+1)%3;try{localStorage.setItem('rally3d-sens',INC.sens)}catch(e){}mostrarDir()});
+for(const i of['largar','denovo','repete','reini'])$(i).addEventListener('click',()=>{if(INC.on)pedirSensor()});
+mostrarDir();
 setTimeout(()=>{
 let R;
 try{if(!window.THREE)throw 0;R=new THREE.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance'})}
@@ -280,12 +303,16 @@ function desenhar(dt){entrePassos();
   refletir();R.shadowMap.needsUpdate=true;R.setRenderTarget(alvo);R.render(cena,cam);
   if(Q>1){au.uA.value=cam.aspect;au.uH.value=Math.tan(cam.fov*Math.PI/360);R.setRenderTarget(alvoAO);R.render(cenaAO,pcam)}
   R.setRenderTarget(null);R.render(pos,pcam);voltarReal()}
+let semSensor=0;
+function guiar(){if(!INC.on||modo!='corrida'&&modo!='conta')return;
+  if(performance.now()-INC.visto>1500){INC.val=0;ctl.esq=ctl.dir=0;if(modo=='corrida'&&++semSensor>90){semSensor=0;INC.on=false;mostrarDir();$('notatxt').textContent='Sem sensor: use os botões';$('seta').setAttribute('d',SETAS[0]);$('nota').classList.add('on');tnota=3}return} // sem sinal: volta aos botões só nesta sessão
+  semSensor=0;ctl.esq=Math.max(0,-INC.val);ctl.dir=Math.max(0,INC.val);$('nivel').firstElementChild.style.transform=`translateX(${INC.val*56}px)`}
 let antes=0,mf=0,nf=0;
 let dtS=1/60;
 function quadro(t){requestAnimationFrame(quadro);let dt=Math.min(.1,Math.max(0,(t-antes)/1000));antes=t;if(pausado||window.__teste)return;
   if(dt>0&&!document.hidden){mf+=dt;if(++nf>=45){const m=mf/nf;if(m>.024&&modoQ=='auto'){if(Q>1){Q--;aplicarQ();ajustar()}else if(escala>(m>.045?.7:.9)){escala-=.1;ajustar()}}mf=nf=0}}
   if(Math.abs(dt-dtS)<.012){dtS+=(dt-dtS)*.12;dt=dtS}else dtS=dt; // tempo entre quadros suavizado
-  const g=modo=='final'?dt*.3:dt;avancar(g);desenhar(g);if(modo=='corrida'||modo=='conta'||modo=='final'){hud(dt);S.quadro(st,cl[0],modoCam==1&&modo!='final')}
+  guiar();const g=modo=='final'?dt*.3:dt;avancar(g);desenhar(g);if(modo=='corrida'||modo=='conta'||modo=='final'){hud(dt);S.quadro(st,cl[0],modoCam==1&&modo!='final')}
   GR.quadro()}
 
 /* ---------- controles ---------- */
@@ -309,6 +336,6 @@ $('largrav').onclick=()=>{if($('largar').disabled)return;$('largar').click();con
 $('largar').onclick=()=>{const n=digitada();n&&n!=PISTA?novaPista(largar,n):largar()};$('repete').onclick=$('reini').onclick=largar;$('denovo').onclick=()=>novaPista(largar);$('sorteia').onclick=()=>novaPista();$('voltar').onclick=()=>pausar(false);
 function iniciar(d){if(d&&d.pista&&d.pista!=PISTA){novaPista(()=>iniciar(d),d.pista);return}if(d&&d.s&&d.modo=='corrida'){largar();C.zerar(Math.max(34,d.s));tempo=d.tempo;C.vida=d.vida;C.batidas=d.b;vmax=d.vmax;modo='corrida';while(notas[inota]&&notas[inota].s<d.s)inota++;camZerar();pausar(true)}
   $('largar').disabled=false;$('largar').textContent='Largar';requestAnimationFrame(t=>{antes=t;quadro(t)})}
-window.JOGO={sair:()=>{modo='menu'},voo,escolher,GR,rivais,posicao,q:v=>{Q=v;aplicarQ()},C,get M(){return M},novaPista,gerarPista,tempoPrevisto,st,R,cl,avancar,desenhar,largar,hud,ctl,relampago,estado:()=>({modo,tempo,s:st.s,d:st.d,vida:C.vida,b:C.batidas,vmax,v:st.vf*3.6}),cam:v=>modoCam=v};
+window.JOGO={guiar,sair:()=>{modo='menu'},voo,escolher,GR,rivais,posicao,q:v=>{Q=v;aplicarQ()},C,get M(){return M},novaPista,gerarPista,tempoPrevisto,st,R,cl,avancar,desenhar,largar,hud,ctl,relampago,estado:()=>({modo,tempo,s:st.s,d:st.d,vida:C.vida,b:C.batidas,vmax,v:st.vf*3.6}),cam:v=>modoCam=v};
 iniciar();
 },30);
