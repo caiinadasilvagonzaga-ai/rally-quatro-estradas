@@ -3,8 +3,15 @@ const $=i=>document.getElementById(i),TOQUE=matchMedia('(pointer:coarse)').match
 // no celular o jogo é sempre deitado: se a tela estiver em pé, a página inteira gira
 let LW=innerWidth,LH=innerHeight;
 function virar(){const a=document.activeElement;if(a&&a.tagName=='INPUT'&&TOQUE)return; // teclado aberto: não mexe
+  if(window.visualViewport&&visualViewport.scale>1.02)return; // página ampliada: as medidas estariam erradas
   const w=innerWidth,h=innerHeight,v=TOQUE&&h>w,b=document.body.style;LW=v?h:w;LH=v?w:h;b.width=v?LW+'px':'';b.height=v?LH+'px':'';b.transform=v?`translateX(${w}px) rotate(90deg)`:''}
 virar();
+// o iPhone ignora parte das regras de zoom da página, então os gestos também são barrados aqui
+{const nao=e=>{if(e.cancelable)e.preventDefault()},op={passive:false,capture:true};
+  for(const n of['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(n,nao,op);
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1||!e.target.closest('.tela'))nao(e)},op);
+  document.addEventListener('touchstart',e=>{const t=e.target;if(e.touches.length>1&&!t.closest('.tela')||t.closest('[data-k]')||t.id=='c')nao(e)},op);
+  if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(visualViewport.scale<1.02)dispatchEvent(new Event('resize'))})}
 function telaCheia(){if(!TOQUE)return;try{const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f||document.fullscreenElement)return;Promise.resolve(f.call(e)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}}
 for(const i of['largar','denovo','repete','reini'])$(i).addEventListener('click',telaCheia);
 setTimeout(()=>{
