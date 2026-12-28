@@ -11,7 +11,7 @@ const fbm=(x,y)=>ruido(x,y)*.55+ruido(x*2.1+7,y*2.1)*.3+ruido(x*4.3,y*4.3+3)*.15
 /* ---------- PERCURSO ----------
    Cada pista nasce de um número (semente). As seis zonas têm sempre a mesma
    progressão de clima e perigo; curvas, relevo, obstáculos e lados são sorteados. */
-const PASSO=2,LP=4.7,PX=[],PZ=[],PY=[],PH=[],PK=[],PYS=[],inicioZona=[],eventos=[],curvas=[],saltos=[],AE=[],AD=[],zIdx=[],buracos=[];
+const PASSO=2,LP=4.7,PX=[],PZ=[],PY=[],PH=[],PK=[],PYS=[],inicioZona=[],eventos=[],rios=[],curvas=[],saltos=[],AE=[],AD=[],zIdx=[],buracos=[];
 let N=0,CHEGADA=0,PONTE=null,PISTA=0;
 const media=(v,n)=>v.map((_,i)=>{let t=0,q=0;for(let k=-n;k<=n;k+=2){const j=lim(i+k,0,v.length-1);t+=v[j];q++}return t/q});
 const emb=v=>{v=v.slice();for(let i=v.length-1;i>0;i--){const j=rnd()*(i+1)|0;[v[i],v[j]]=[v[j],v[i]]}return v};
@@ -49,11 +49,15 @@ function gerarPista(sem){
   {const a=Math.floor((PONTE.a-14)/PASSO),b=Math.ceil((PONTE.b+14)/PASSO),ya=PY[a],yb=PY[b];
    for(let i=a-30;i<=b+30;i++){const l=mix(ya,yb,lim((i-a)/(b-a),0,1));PY[i]=mix(PY[i],l,sm(a-30,a,i)*(1-sm(b,b+30,i)))}}
   for(const e of eventos)if(e.tipo=='salto')saltos.push(e.s);
+  // rios da lama: parte das poças vira travessia; a estrada fica nivelada ali para a água assentar
+  rios.length=0;if(TEMA.rios){let k=0;for(const e of eventos)if(e.tipo=='poca'&&k++%4!=1){e.tipo='rio';const r=17+hash(sem*.13,k)*5,m=Math.round(e.s/PASSO),Y=PY[m],n=Math.ceil((r+9)/PASSO);
+    for(let i=m-n-18;i<=m+n+18;i++)if(i>=0&&i<N)PY[i]=mix(PY[i],Y,1-sm(n,n+18,Math.abs(i-m)));e.r=r;rios.push({s:e.s,r,y:Y-.27,f:.66,x:PX[m],z:PZ[m],h:PH[m]})}}
   PYS.push(...media(PY,50));
   const ld=rnd()<.5?-1:1,s1=inicioZona[1]+150+rnd()*150,e1=[],d1=[];
   for(let i=0;i<N;i++){const s=i*PASSO,prec=s>inicioZona[3]+10&&s<inicioZona[5]-20&&Math.abs(s-PONTE.s)>55;
     let e=.3+.6*ruido(s/90,1),d=.3+.6*ruido(s/90,9);
     if(prec){e=-P.enc;d=P.enc}else if(s>s1&&s<s1+200){if(ld<0)e=-.7;else d=-.7}
+    if(rios.some(q=>Math.abs(s-q.s)<q.r+34)){e=.22;d=.22}
     e1.push(e);d1.push(d)}
   AE.push(...media(e1,14));AD.push(...media(d1,14));
   {let i=0;for(let k=0;k<-PZ[N-1]/2+2;k++){while(i<N-1&&-PZ[i]<k*2)i++;zIdx.push(i)}}
@@ -82,6 +86,7 @@ function alturaLisa(s,d,x,z){ // relevo sem as irregularidades pequenas
     y+=A>0?A*(17*sm(8,48,r)+.28*Math.max(0,r-45)):A*38*sm(8.2,38,r);
     y+=(fbm(x*.03,z*.03)-.5)*10*sm(9,42,r)}
   const rv=ravina(s);if(rv>0)y-=rv*30;
+  for(const q of rios){const u=Math.abs(s-q.s);if(u<q.r+9&&r<118)y=mix(y,q.y-q.f,(1-sm(q.r-7,q.r+8,u))*(1-sm(80,116,r)))} // leito do rio
   return y}
 function detalhe(s,d,x,z){const r=Math.abs(d);if(r<4.4&&noDeck(s))return .05; // tábuas da rampa
   let y=(ruido(x*.7,z*.7)-.5)*.13+(ruido(x*.22,z*.22)-.5)*.2;
@@ -89,6 +94,7 @@ function detalhe(s,d,x,z){const r=Math.abs(d);if(r<4.4&&noDeck(s))return .05; //
   y-=.3*Math.exp(-(((r-6.6)/.9)**2));
   for(const b of buracos){const q=((s-b.s)**2+(d-b.d)**2)/(b.r*b.r);if(q<3)y-=.3*Math.exp(-q*1.5)}
   return y}
+const noRio=(s,m=0)=>rios.some(q=>Math.abs(s-q.s)<q.r+m);
 const naPonte=(s,d)=>s>PONTE.a-6&&s<PONTE.b+6&&Math.abs(d)<3.4;
 function chao(x,z,i,jan){const p=i===undefined?local(x,z):local(x,z,i,jan||12);
   if(naPonte(p.s,p.d)){p.liso=lerpA(PY,p.s)+.05;p.det=Math.sin(p.s*9)*.012}
@@ -152,9 +158,12 @@ function aguaReal(mat,fundo,rio){const T=TEMA;mat.customProgramCacheKey=()=>'agu
       diffuseColor.rgb=gelo(g,R,n);}`:T.seca&&!rio?`{ // areia fofa: mais clara, com ondinhas do vento
       vec2 g=vM.xz+vec2(3000.,9000.);float o=sin((g.x*.8+g.y*1.2+sin(g.x*.9)*.6+sin(g.y*.7)*.8)*6.5)*.5+.5;diffuseColor.rgb=vec3(.70,.46,.25)*(.86+.2*o)*(.95+.1*gh(floor(g*40.)));}`
     :`{ // refração: o raio entorta ao entrar na água (índice 1,33) e enxerga o fundo deslocado
-      vec3 I=normalize(vM-cameraPosition),R=refract(I,normalize(vec3(ond.x*.35+sin(vM.x*2.3+uT*1.9)*.03,1.,ond.y*.35+cos(vM.z*2.1+uT*1.6)*.03)),1./1.33);float pf=.32*fundo;
+      vec3 I=normalize(vM-cameraPosition),R=refract(I,normalize(vec3(ond.x*.35+sin(vM.x*2.3+uT*1.9)*.03,1.,ond.y*.35+cos(vM.z*2.1+uT*1.6)*.03)),1./1.33);float pf=${T.rios&&rio?'.62':'.32'}*fundo;
       vec2 q=(vM.xz+R.xz/max(.25,-R.y)*pf)/3.2;vec3 b=texture2D(uFundo,q).rgb;b*=b;float cam=pf/max(.25,-R.y);
-      diffuseColor.rgb=b*1.5*exp(-cam*vec3(1.6,2.1,3.2))+vec3(.03,.026,.018)*(1.-exp(-cam*2.5));}`}`)
+      diffuseColor.rgb=b*1.5*exp(-cam*vec3(1.6,2.1,3.2))+${T.rios&&rio?'vec3(.105,.078,.046)':'vec3(.03,.026,.018)'}*(1.-exp(-cam*2.5));
+      ${T.rios&&rio?`{vec2 c=vec2(vUv.x*1.1-uT*1.5,vUv.y*3.6);vec2 i=floor(c),w=fract(c);w=w*w*(3.-2.*w);float n=mix(mix(gh(i),gh(i+vec2(1,0)),w.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),w.x),w.y);
+        c=vec2(vUv.x*3.1-uT*2.3,vUv.y*9.);i=floor(c);w=fract(c);w=w*w*(3.-2.*w);n=n*.6+.4*mix(mix(gh(i),gh(i+vec2(1,0)),w.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),w.x),w.y);
+        float es=smoothstep(.62,.86,n)*.42+smoothstep(.55,.15,abs(fundo-.42)*2.2)*smoothstep(.35,.7,n)*.55;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.42,.35),es);diffuseColor.a=max(diffuseColor.a*.97,0.);}`:''}}`}`)
   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
     normal=normalize(normal+(viewMatrix*vec4(ond.x*.9,0.,ond.y*.9,0.)).xyz);`)
   .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`if(uRon>.5){vec4 rp=uRM*vec4(vM,1.);vec2 ru=rp.xy/rp.w*.5+.5+ond*.03+(normal.xy)*.012;vec3 rc=texture2D(uRefl,ru).rgb;
@@ -177,7 +186,7 @@ function nevar(mat,q=.35){const nv=TEMA.neve;if(!nv)return mat;const id=TEMA.id;
     vNy=normalize((modelMatrix*n0).xyz).y;vNm=position;`);
   s.fragmentShader='varying float vNy;varying vec3 vNm;float nvv;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     {float r=fract(sin(dot(floor(vNm*9.),vec3(12.9,78.2,37.7)))*43758.5);nvv=smoothstep(${q.toFixed(2)},${(q+.28).toFixed(2)},vNy+(r-.5)*.12);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${nv.map(v=>v.toFixed(3))}),nvv);}`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.92,nvv);')};return mat}
-const CACHE={},DO_TEMA=new Set(['texLama','texChao','matEst','matTer','matAgua','veg','imp','matRio','rampa']);
+const CACHE={},DO_TEMA=new Set(['texLama','texChao','matEst','matTer','matAgua','veg','imp','matRio','matRioV','rampa']);
 const guarda=(k,f)=>{if(DO_TEMA.has(k))k+='@'+TEMA.id;return CACHE[k]||(CACHE[k]=f())};
 const soltar=v=>{if(!v)return;if(v.isTexture||v.isMaterial||v.isBufferGeometry||v.isWebGLRenderTarget){if(v.isMaterial)for(const k of['map','normalMap','roughnessMap'])v[k]&&v[k].dispose();v.dispose()}else if(typeof v=='object')Object.values(v).forEach(soltar)};
 const limparTemas=()=>{for(const k in CACHE)if(k.includes('@')&&!k.endsWith('@'+TEMA.id)){soltar(CACHE[k]);delete CACHE[k]}}; // libera a memória da estrada anterior
@@ -209,7 +218,7 @@ function criarMundo(raiz,leve,R){
   const add=(m,s)=>{M.blocos.push({m,s});cena.add(m);if(m.isGroup)m.traverse(o=>o.layers.enable(1));return m}; // camada 1 = aparece no reflexo da água
 
   // onde ficam as placas de patrocínio: do lado mais visível, longe da ponte
-  const PLACAS=[];{let l=1;const livre=s=>Math.abs(s-PONTE.s)>62&&saltos.every(p=>s<p-46||s>p+30);
+  const PLACAS=[];{let l=1;const livre=s=>Math.abs(s-PONTE.s)>62&&!noRio(s,12)&&saltos.every(p=>s<p-46||s>p+30);
     for(let s=78;s<CHEGADA-40;s+=125){let q=s;while(!livre(q)&&q<s+100)q+=6;if(!livre(q)||q>CHEGADA-30)continue;
       const k=PK[lim(Math.round((q-12)/PASSO),0,N-1)];l=Math.abs(k)>.009?-Math.sign(k):-l;const A=x=>lerpA(x<0?AE:AD,q);if(A(l)<-.15&&A(-l)>A(l))l=-l;PLACAS.push({s:q,l,d:A(l)<-.15?8.7:10.2})}
     for(const x of[-1,1])PLACAS.push({s:62,l:x,d:11.5},{s:CHEGADA+16,l:x,d:11})}
@@ -253,10 +262,18 @@ function criarMundo(raiz,leve,R){
       if(r<3){const b=(a+1)%na;id.push(r*na+a,r*na+b,(r+1)*na+a,(r+1)*na+a,r*na+b,(r+1)*na+b)}}
     const g=geo(p,uv,c,id),nn=g.attributes.normal;for(let i=0;i<nn.count;i++)nn.setXYZ(i,0,1,0);
     const m=new THREE.Mesh(g,matAgua);m.renderOrder=1;add(m,s);M.pocas.push({y:p[1],s,d,rs:rs*.85,rd:rd*.85,funda})};
-  const longe=s=>Math.abs(s-PONTE.s)>42&&saltos.every(p=>Math.abs(s-p)>22);
+  const longe=s=>!noRio(s,10)&&Math.abs(s-PONTE.s)>42&&saltos.every(p=>Math.abs(s-p)>22);
   for(let s=70;s<CHEGADA;s+=17+rnd()*22)if(longe(s))poca(s,(rnd()<.5?-1:1)*(1.2+rnd()*2),2+rnd()*3.5,.5+rnd()*.9,false);
   for(const e of eventos)if(e.tipo=='poca')poca(e.s,0,11,4.6,true);
   for(const b of buracos)poca(b.s,b.d,b.r*.9,b.r*.9,false);
+
+  // rios: lâmina de água que atravessa o vale; some onde o chão sobe
+  M.rios=rios;for(const q of rios){const p=[],uv=[],c=[],id=[],D=[-112,-90,-70,-54,-42,-32,-24,-18,-13,-9.5,-7,-5,-3,-1,1,3,5,7,9.5,13,18,24,32,42,54,70,90,112],nd=D.length,ns=Math.ceil((q.r+10)*2/1.6);
+    for(let i=0;i<=ns;i++)for(let j=0;j<nd;j++){const u=-(q.r+10)+i/ns*(q.r+10)*2,x=q.x+Math.cos(q.h)*D[j]+Math.sin(q.h)*u,z=q.z+Math.sin(q.h)*D[j]-Math.cos(q.h)*u,l=local(x,z),g=q.y-alturaLisa(l.s,l.d,x,z);
+      p.push(x,q.y,z);uv.push(D[j]/4,u/4);c.push(1,1,1,g>1.6?0:lim(g/.42,0,1));if(i<ns&&j<nd-1){const a=i*nd+j,b=a+nd;id.push(a,a+1,b,b,a+1,b+1)}}
+    const g=geo(p,uv,c,id),nn=g.attributes.normal;for(let i=0;i<nn.count;i++)nn.setXYZ(i,0,1,0);
+    const m=new THREE.Mesh(g,guarda('matRioV',()=>{const m=new THREE.MeshStandardMaterial({roughness:.24,normalMap:texAgua.normalMap,vertexColors:true,transparent:true,depthWrite:false,envMapIntensity:1.3});m.normalScale.set(.6,.6);aguaReal(m,texLama.map,true);return m}));m.renderOrder=2;add(m,q.s);
+    for(const o of[-.6,.2,1])M.pocas.push({y:q.y,s:q.s+o*q.r,d:0,rs:.001,rd:.001,funda:false})}
 
   // vegetação
   const{matArv,profArv,geos,matCap,gCap,gPed,matPed}=guarda('veg',()=>{
@@ -317,11 +334,11 @@ function criarMundo(raiz,leve,R){
   const mt=new THREE.Matrix4(),qt=new THREE.Quaternion(),eu=new THREE.Euler(),ps=new THREE.Vector3(),es=new THREE.Vector3(),cc=new THREE.Color();
   for(let b=0;b<N*PASSO;b+=80){const li={a:[[],[],[]],c:[],p:[[],[],[]]},[ox,oz]=ponto(b+40,0);
     const arv=(S,D)=>{const[x,z]=ponto(S,D);if(T.arv!='cacto'&&ruido(x*.045+40,z*.045)<.3+rnd()*.12)return; // clareiras e maciços
-      const p=local(x,z);if(Math.abs(p.d)<9.3||ravina(p.s)>.02||tapaPlaca(p.s,p.d))return;
+      const p=local(x,z);if(Math.abs(p.d)<9.3||ravina(p.s)>.02||tapaPlaca(p.s,p.d)||noRio(p.s,6))return;
       const t=rnd()<.45?0:rnd()<.6?1:2,e=.75+rnd()*.6,y=alturaLisa(p.s,p.d,x,z);
       li.a[t].push([x-ox,y-.2,z-oz,rnd()*6.3,e,.6+rnd()*.55]);if(Math.abs(p.d)<22)M.obstaculo(x,z,.38*e,p.s,'arvore')};
     const na=(leve?72:150)*T.dens;for(let k=0;k<na;k++){const l=rnd()<.5?-1:1;arv(b+rnd()*80,l*(9.5+Math.pow(rnd(),1.7)*85))}
-    for(let k=0;k<(leve?128:300)*T.cap;k++){const S=b+rnd()*80,l=rnd()<.5?-1:1,D=l*(6.3+Math.pow(rnd(),2)*24),[x,z]=ponto(S,D),p=local(x,z);if(Math.abs(p.d)<6||ravina(p.s)>.02)continue;
+    for(let k=0;k<(leve?128:300)*T.cap;k++){const S=b+rnd()*80,l=rnd()<.5?-1:1,D=l*(6.3+Math.pow(rnd(),2)*24),[x,z]=ponto(S,D),p=local(x,z);if(Math.abs(p.d)<6||ravina(p.s)>.02||noRio(p.s,3))continue;
       li.c.push([x-ox,alturaLisa(p.s,p.d,x,z)+detalhe(p.s,p.d,x,z),z-oz,rnd()*6,.6+rnd()*.9,.5+rnd()*.6])}
     for(let k=0;k<14;k++){const S=b+rnd()*80,l=rnd()<.5?-1:1,D=l*(7.2+rnd()*22),[x,z]=ponto(S,D),p=local(x,z);if(Math.abs(p.d)<7||ravina(p.s)>.4)continue;const e=.25+Math.pow(rnd(),3)*1.7;
       li.p[k%3].push([x-ox,alturaLisa(p.s,p.d,x,z)-e*.1,z-oz,rnd()*6,e,.7+rnd()*.4]);if(e>.45)M.obstaculo(x,z,e*.8,p.s,'pedra')}
@@ -367,6 +384,8 @@ function criarMundo(raiz,leve,R){
   {const l=[];for(let i=20;i<N-85;i+=5)if(Math.abs(PK[i])>.008&&ravina(i*PASSO)==0&&!T.postes){const d=PK[i]>0?-7.4:7.4,q=ponto(i*PASSO,d);l.push([q[0],chao(q[0],q[1]).y+.45,q[1],q[2],i*PASSO])}
     // no gelo: balizas vermelhas dos dois lados, o percurso inteiro
     if(T.postes)for(let i=24;i<N-85;i+=6)if(ravina(i*PASSO)==0)for(const d of[-6.75,6.75]){const q=ponto(i*PASSO,d);l.push([q[0],chao(q[0],q[1]).y+.62,q[1],q[2],i*PASSO])}
+    // estacas que mostram o caminho dentro do rio
+    for(const r of rios)for(let u=-r.r-6;u<=r.r+6.1;u+=(r.r*2+12)/7)for(const d of[-5.7,5.7]){const q=ponto(r.s+u,d);l.push([q[0],Math.max(chao(q[0],q[1]).y+.45,r.y+.3),q[1],q[2],r.s+u])}
     const bl=new Map();for(const v of l){const k=Math.floor(v[4]/80);(bl.get(k)||bl.set(k,[]).get(k)).push(v)}
     const mB=new THREE.MeshStandardMaterial({color:T.baliza,roughness:.5,emissive:T.postes?0x8a0200:0,emissiveIntensity:.3}),mR=new THREE.MeshStandardMaterial({color:T.postes?0xffffff:0xff3a22,emissive:T.postes?0xffffff:0xff2a12,emissiveIntensity:T.postes?.35:.9}),gB=T.postes?new THREE.CylinderGeometry(.075,.085,1.7,8):new THREE.BoxGeometry(.13,1.1,.09),gR=T.postes?new THREE.CylinderGeometry(.09,.09,.16,8):new THREE.BoxGeometry(.14,.2,.1);
     for(const[k,v]of bl)for(const[G,mm,dy]of[[gB,mB,0],[gR,mR,T.postes?.5:.34]]){const m=new THREE.InstancedMesh(G,mm,v.length);m.frustumCulled=false;v.forEach((q,i)=>{ps.set(q[0],q[1]+dy,q[2]);eu.set(0,-q[3],0);qt.setFromEuler(eu);es.set(1,1,1);m.setMatrixAt(i,mt.compose(ps,qt,es))});add(m,k*80+40)}

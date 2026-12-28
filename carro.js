@@ -221,6 +221,7 @@ function criarCarro(cena,leve,cor={a:'#1450c8',b:'#0a2a74',c:'#ffc21a',num:'7'},
     let vf=st.vx*fx+st.vz*fz,vl=st.vx*rx+st.vz*rz;
     st.sup=naPonte(st.s,st.d)?'ponte':Math.abs(st.d)>6?'fora':'lama';st.funda=0;
     if(st.sup=='lama')for(const p of M.pocas){const q=((st.s-p.s)/p.rs)**2+((st.d-p.d)/p.rd)**2;if(q<1){st.sup='poca';st.funda=p.funda?1:.35;break}}
+    st.rio=0;if(M.rios&&M.rios.length&&st.sup!='ponte'&&!st.ar)for(const q of M.rios)if(Math.abs(st.s-q.s)<q.r+9){const f=lim((q.y-st.ant)/q.f,0,1);if(f>.12){st.rio=f;st.sup='poca';st.funda=f}}
     const ad=C.gripe(st.sup),alvoDir=(ctl.dir-ctl.esq)*mix(.62,.2,sm(6,44,Math.abs(vf)));
     const vd=dt*(alvoDir*st.dir<=0?9:5.5);st.dir+=lim(alvoDir-st.dir,-vd,vd); // resposta do volante
     let af=0;st.gaz=0;
@@ -234,8 +235,9 @@ function criarCarro(cena,leve,cor={a:'#1450c8',b:'#0a2a74',c:'#ffc21a',num:'7'},
     if(ctl.fr){if(vf>1)af-=ad*.95;else if(st.re){if(vf>-8){af-=3.8;st.gaz=.5}}else af-=lim(vf*8,-ad,ad)}else if(ctl.ac&&vf<=-1)af+=ad;
     if(ctl.mao&&Math.abs(vf)>.5)af-=Math.sign(vf)*4.2;
     if(!ctl.ac&&!ctl.fr)af-=lim(vf,-1,1)*1.1;
-    const rol={lama:.35,ponte:.15,poca:TEMA.rolP(st.funda),fora:TEMA.rolF}[st.sup];
+    const rol={lama:.35,ponte:.15,poca:st.rio?.8:TEMA.rolP(st.funda),fora:TEMA.rolF}[st.sup];
     af-=lim(vf,-1,1)*rol+vf*Math.abs(vf)*.00125;
+    if(st.rio)af-=Math.sign(vf)*Math.min(Math.abs(vf)*4,14,st.rio*(1+.027*vf*vf)); // a água segura a moto
     if(!st.ar){
       const latM=ad*(ctl.mao?.45:ctl.ac?1.12:1.2);
       const aLat=lim(-vl*(st.sup=='poca'?TEMA.latP:TEMA.lat),-latM,latM);st.al=aLat;
@@ -275,6 +277,7 @@ function criarCarro(cena,leve,cor={a:'#1450c8',b:'#0a2a74',c:'#ffc21a',num:'7'},
     let rp=1000+6600*av/TOP[Math.max(0,st.marcha-1)];if(st.gaz&&(av<5&&st.marcha<2||st.ar))rp=Math.max(rp,4600+Math.sin(st.tl*30)*300);
     rp=Math.min(rp,7750)*(st.corte>0?.8:1);
     st.rpm+=(rp-st.rpm)*Math.min(1,dt*13);
+    if(st.rio>.5)C.lama.value=Math.max(.1,C.lama.value-dt*.1); // o rio lava a moto
     C.lama.value=Math.min(TEMA.suja,C.lama.value+dt*(.0012+av*.00011+st.desl*.006+0));
     // colisões
     const bater=(nx,nz,pen,tipo)=>{st.x+=nx*pen;st.z+=nz*pen;const vn=st.vx*nx+st.vz*nz;if(vn>=0)return;st.vx-=nx*vn*1.28;st.vz-=nz*vn*1.28;const f=-vn;if(f>1.6){const lx=-(nx*rx+nz*rz),lf=-(nx*fx+nz*fz);st.om+=lim(lx*lf,-1,1)*f*.1;C.dano(f,lx*.5,-lf*.95,tipo,ev)}};

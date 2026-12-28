@@ -25,7 +25,7 @@ gelo:{id:'gelo',nome:'Gelo',titulo:'Rally <br>no Gelo',curto:'RALLY NO GELO',cor
   som:{chuva:.012,lata:.012,latad:.012,vento:.12,pista:.17,pistaV:.0024,pistaF:2100,agua:.006,aguaF:4200}},
 
 lama:{id:'lama',nome:'Lama',titulo:'Rally <br>na Lama',curto:'RALLY NA LAMA',cores:['#5a3d26','#3d5a2c','#8b97a2'],
-  texto:'Floresta de montanha debaixo de tempestade. A chuva encharca a estrada, as poças puxam a roda e a encosta pode desabar na sua frente.',
+  rios:1,texto:'Floresta de montanha debaixo de tempestade. A estrada mergulha em rios que seguram a moto, e a encosta pode desabar na sua frente.',
   poca:'Poça funda, segura firme',desliza:'Deslizamento! Vai pela ',
   g:{ponte:7.6,poca:6.8,fora:6.4,lama:9.3},gp:7.8,lat:9,latP:9,rolF:1.9,rolP:f=>.6+f*3.2,suja:.66,sujo:[.085,.052,.03],rug:1,
   neve:null,arv:'pinheiro',tam:[[7.2,13.6],[8.2,17.6],[6,9.6]],dens:1,cap:1,refl:1,corre:1,aneis:1,aguaR:.06,
