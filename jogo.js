@@ -1,5 +1,12 @@
 // Laço principal, clima, câmera, efeitos e interface
 const $=i=>document.getElementById(i),TOQUE=matchMedia('(pointer:coarse)').matches,LEVE=TOQUE;
+// no celular o jogo é sempre deitado: se a tela estiver em pé, a página inteira gira
+let LW=innerWidth,LH=innerHeight;
+function virar(){const a=document.activeElement;if(a&&a.tagName=='INPUT'&&TOQUE)return; // teclado aberto: não mexe
+  const w=innerWidth,h=innerHeight,v=TOQUE&&h>w,b=document.body.style;LW=v?h:w;LH=v?w:h;b.width=v?LW+'px':'';b.height=v?LH+'px':'';b.transform=v?`translateX(${w}px) rotate(90deg)`:''}
+virar();
+function telaCheia(){if(!TOQUE)return;try{const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f||document.fullscreenElement)return;Promise.resolve(f.call(e)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}}
+for(const i of['largar','denovo','repete','reini'])$(i).addEventListener('click',telaCheia);
 setTimeout(()=>{
 let R;
 try{if(!window.THREE)throw 0;R=new THREE.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance'})}
@@ -81,7 +88,7 @@ function refletir(){if(Q<2||(Q==2&&nq++%2))return;if(!TEMA.refl){REFL.on.value=0
   const h=m.y;cam.updateMatrixWorld();tv.set(0,0,-1).transformDirection(cam.matrixWorld);tu.set(0,1,0).transformDirection(cam.matrixWorld);rc.position.set(cam.position.x,2*h-cam.position.y,cam.position.z);rc.up.set(tu.x,-tu.y,tu.z);tv.y*=-1;tv.add(rc.position);rc.lookAt(tv);rc.near=.1;rc.far=1100;rc.fov=cam.fov;rc.aspect=cam.aspect;rc.updateProjectionMatrix();rc.updateMatrixWorld();rc.matrixWorldInverse.copy(rc.matrixWorld).invert();
   REFL.m.value.multiplyMatrices(rc.projectionMatrix,rc.matrixWorldInverse);R.setRenderTarget(alvoR);R.render(cena,rc);REFL.on.value=1}
 
-function ajustar(){const w=innerWidth,h=innerHeight,dp=Math.min(devicePixelRatio||1,2);let p=dp*Math.min(1,escala);if(LEVE)p=Math.min(p,1.75);
+function ajustar(){virar();const w=LW,h=LH,dp=Math.min(devicePixelRatio||1,2);let p=dp*Math.min(1,escala);if(LEVE)p=Math.min(p,1.75);
   const sup=Q>2?1.5:Q>1?1.2:1,lim2=Q>2?5.2e6:Q>1?3e6:2.3e6,q=Math.max(p*Math.min(1,escala),Math.min(p*sup*escala,Math.sqrt(lim2/(w*h)))); // superamostragem com teto de pixels
   R.setPixelRatio(p);R.setSize(w,h,false);alvo.setSize(Math.max(2,w*q|0),Math.max(2,h*q|0));alvoAO.setSize(Math.max(2,w*q/2|0),Math.max(2,h*q/2|0));pu.uSS.value=1;pu.uPx.value.set(1/alvo.width,1/alvo.height);cam.aspect=w/h;cam.updateProjectionMatrix();pu.uA.value=w/h}
 addEventListener('resize',ajustar);ajustar();
@@ -255,7 +262,7 @@ function avancar(dt,c=ctl){ // dt já em tempo de jogo
 const vr=new THREE.Vector3();
 function desenhar(dt){entrePassos();
   C.desenhar(dt);desenharRivais(dt);const fre=modo=='final'||ctl.fr||ctl.mao;C.mFreio.emissiveIntensity=fre?4.5:1;C.luzT.intensity=fre?.8:.25;const pa=Math.sin(M.tempo.value*(4+cl[0]*5));C.palh.forEach(p=>p.rotation.z=.75*pa+.55);
-  if(modo=='menu'){const a=M.tempo.value*.12+.6;cam.position.set(st.x+Math.sin(a)*3.9,st.y+1.45,st.z-Math.cos(a)*3.9);cam.up.set(0,1,0);cam.lookAt(st.x-(innerWidth>800?1.4*Math.cos(a):0),st.y+.8,st.z-(innerWidth>800?1.4*Math.sin(a):0))}else camera(dt);
+  if(modo=='menu'){const a=M.tempo.value*.12+.6;cam.position.set(st.x+Math.sin(a)*3.9,st.y+1.45,st.z-Math.cos(a)*3.9);cam.up.set(0,1,0);cam.lookAt(st.x-(LW>640?1.4*Math.cos(a):0),st.y+.8,st.z-(LW>640?1.4*Math.sin(a):0))}else camera(dt);
   M.ceu.position.copy(cam.position);M.serras.forEach(s=>s.position.set(cam.position.x,cam.position.y*.4,cam.position.z));M.visivel(st.s,cam.position);
   vr.set(...TEMA.cor(cl[4]));caida.addScaledVector(vr,dt);for(const k of'xyz')caida[k]%=k=='y'?18*34:34*18;cu.off.value.copy(caida);cu.ce.value.copy(cam.position);const p2=modo=='corrida';cu.vr.value.set(vr.x-(p2?st.vx:0),vr.y,vr.z-(p2?st.vz:0));
   cu.fd.value.set(Math.sin(st.h),-.03,-Math.cos(st.h));cu.fp.value.set(st.x,st.y+.8,st.z).addScaledVector(cu.fd.value,1.9);
@@ -295,6 +302,6 @@ $('largrav').onclick=()=>{if($('largar').disabled)return;$('largar').click();con
 $('largar').onclick=()=>{const n=digitada();n&&n!=PISTA?novaPista(largar,n):largar()};$('repete').onclick=$('reini').onclick=largar;$('denovo').onclick=()=>novaPista(largar);$('sorteia').onclick=()=>novaPista();$('voltar').onclick=()=>pausar(false);
 function iniciar(d){if(d&&d.pista&&d.pista!=PISTA){novaPista(()=>iniciar(d),d.pista);return}if(d&&d.s&&d.modo=='corrida'){largar();C.zerar(Math.max(34,d.s));tempo=d.tempo;C.vida=d.vida;C.batidas=d.b;vmax=d.vmax;modo='corrida';while(notas[inota]&&notas[inota].s<d.s)inota++;camZerar();pausar(true)}
   $('largar').disabled=false;$('largar').textContent='Largar';requestAnimationFrame(t=>{antes=t;quadro(t)})}
-window.JOGO={voo,escolher,GR,rivais,posicao,q:v=>{Q=v;aplicarQ()},C,get M(){return M},novaPista,gerarPista,tempoPrevisto,st,R,cl,avancar,desenhar,largar,hud,ctl,relampago,estado:()=>({modo,tempo,s:st.s,d:st.d,vida:C.vida,b:C.batidas,vmax,v:st.vf*3.6}),cam:v=>modoCam=v};
+window.JOGO={sair:()=>{modo='menu'},voo,escolher,GR,rivais,posicao,q:v=>{Q=v;aplicarQ()},C,get M(){return M},novaPista,gerarPista,tempoPrevisto,st,R,cl,avancar,desenhar,largar,hud,ctl,relampago,estado:()=>({modo,tempo,s:st.s,d:st.d,vida:C.vida,b:C.batidas,vmax,v:st.vf*3.6}),cam:v=>modoCam=v};
 iniciar();
 },30);

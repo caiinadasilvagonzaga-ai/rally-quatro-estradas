@@ -208,6 +208,12 @@ function criarMundo(raiz,leve,R){
   const geo=(p,uv,cor,idx)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));if(cor)g.setAttribute('color',new THREE.Float32BufferAttribute(cor,cor.length/(p.length/3)));g.setIndex(idx);g.computeVertexNormals();return g};
   const add=(m,s)=>{M.blocos.push({m,s});cena.add(m);if(m.isGroup)m.traverse(o=>o.layers.enable(1));return m}; // camada 1 = aparece no reflexo da água
 
+  // onde ficam as placas de patrocínio: do lado mais visível, longe da ponte
+  const PLACAS=[];{let l=1;const livre=s=>Math.abs(s-PONTE.s)>62&&saltos.every(p=>s<p-46||s>p+30);
+    for(let s=78;s<CHEGADA-40;s+=125){let q=s;while(!livre(q)&&q<s+100)q+=6;if(!livre(q)||q>CHEGADA-30)continue;
+      const k=PK[lim(Math.round((q-12)/PASSO),0,N-1)];l=Math.abs(k)>.009?-Math.sign(k):-l;const A=x=>lerpA(x<0?AE:AD,q);if(A(l)<-.15&&A(-l)>A(l))l=-l;PLACAS.push({s:q,l,d:A(l)<-.15?8.7:10.2})}
+    for(const x of[-1,1])PLACAS.push({s:62,l:x,d:11.5},{s:CHEGADA+16,l:x,d:11})}
+  const tapaPlaca=(s,d)=>PLACAS.some(p=>s>p.s-44&&s<p.s+3.5&&d*p.l>0&&Math.abs(d)<p.d+6.5);
   // terreno em blocos
   const col=[0,3,6,9,12,16,21,28,38,52,70,95,130,180],cols=[...col.slice(1).reverse().map(v=>-v),...col],nc=cols.length;
   const zf=PZ[N-1]-120,DZ=2.5;
@@ -311,7 +317,7 @@ function criarMundo(raiz,leve,R){
   const mt=new THREE.Matrix4(),qt=new THREE.Quaternion(),eu=new THREE.Euler(),ps=new THREE.Vector3(),es=new THREE.Vector3(),cc=new THREE.Color();
   for(let b=0;b<N*PASSO;b+=80){const li={a:[[],[],[]],c:[],p:[[],[],[]]},[ox,oz]=ponto(b+40,0);
     const arv=(S,D)=>{const[x,z]=ponto(S,D);if(T.arv!='cacto'&&ruido(x*.045+40,z*.045)<.3+rnd()*.12)return; // clareiras e maciços
-      const p=local(x,z);if(Math.abs(p.d)<9.3||ravina(p.s)>.02)return;
+      const p=local(x,z);if(Math.abs(p.d)<9.3||ravina(p.s)>.02||tapaPlaca(p.s,p.d))return;
       const t=rnd()<.45?0:rnd()<.6?1:2,e=.75+rnd()*.6,y=alturaLisa(p.s,p.d,x,z);
       li.a[t].push([x-ox,y-.2,z-oz,rnd()*6.3,e,.6+rnd()*.55]);if(Math.abs(p.d)<22)M.obstaculo(x,z,.38*e,p.s,'arvore')};
     const na=(leve?72:150)*T.dens;for(let k=0;k<na;k++){const l=rnd()<.5?-1:1;arv(b+rnd()*80,l*(9.5+Math.pow(rnd(),1.7)*85))}
@@ -370,7 +376,7 @@ function criarMundo(raiz,leve,R){
         if(t){for(const y of[128,196]){q.moveTo(66,y);q.lineTo(128,y-62);q.lineTo(190,y)}}else for(const x of[74,142]){q.moveTo(x,60);q.lineTo(x+62,128);q.lineTo(x,196)}q.stroke();
         const x=new THREE.CanvasTexture(c);x.encoding=THREE.sRGBEncoding;x.anisotropy=8;return new THREE.MeshStandardMaterial({map:x,emissiveMap:x,emissive:0xffffff,emissiveIntensity:.5,roughness:.45,side:THREE.DoubleSide})}));
     const gD=new THREE.PlaneGeometry(1.5,1.5),gE=gD.clone();{const u=gE.attributes.uv;for(let i=0;i<4;i++)u.setX(i,1-u.getX(i))}
-    const pst=[],gru=new Map(),por=(s,d,tipo,dir)=>{const q=ponto(s,d);if(ravina(s)>0)return;const y=chao(q[0],q[1]).y,k=Math.floor(s/80)+'|'+tipo+'|'+dir;(gru.get(k)||gru.set(k,[]).get(k)).push([q[0],y+1.75,q[1],q[2]-Math.sign(d)*.18,s])};
+    const pst=[],gru=new Map(),por=(s,d,tipo,dir)=>{const q=ponto(s,d);if(ravina(s)>0)return;const y=chao(q[0],q[1]).y,k=Math.floor(s/80)+'|'+tipo+'|'+dir;(gru.get(k)||gru.set(k,[]).get(k)).push([q[0],y+1.75,q[1],q[2]+Math.sign(d)*.18,s])};
     for(const c of curvas)if(c.k>.012)for(let s=c.s+4;s<c.s+90;s+=11){const i=Math.round(s/PASSO);if(i>=N-60||PK[i]*c.dir<.011)continue;por(s,-c.dir*8,0,c.dir)}
     for(const s of saltos)for(const l of[-1,1]){por(s-34,l*7.6,1,1);por(s-17,l*6.2,1,1)}
     const gH=new THREE.BoxGeometry(.1,2.2,.1),mH=new THREE.MeshStandardMaterial({color:0x8d9298,roughness:.5,metalness:.5});
@@ -389,6 +395,15 @@ function criarMundo(raiz,leve,R){
       for(const d of[-4.4,4.4])for(let i=0;i<n;i++)face(q0(S-15.6+i/n*15.6,d,0),q0(S-15.6+(i+1)/n*15.6,d,0),.75);face(q0(S,-4.4,0),q0(S,4.4,0),1.5);
       const m=new THREE.Mesh(geo(p,uv,null,id),mRa),f=new THREE.Mesh(geo(sp,su,null,si),mSa);m.receiveShadow=true;m.castShadow=f.castShadow=true;m.layers.enable(1);add(m,S);add(f,S);
       const g=new THREE.Group();for(const l of[-1,1]){const a=q0(S-.2,l*4.65,0),h=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,3,8),mB2);h.position.set(a[0],a[1]+.9,a[2]);g.add(h);const b=new THREE.Mesh(new THREE.PlaneGeometry(.95,.6),mB3);b.position.set(a[0]+l*.48*Math.cos(PH[Math.round(S/PASSO)]),a[1]+2.05,a[2]+l*.48*Math.sin(PH[Math.round(S/PASSO)]));b.rotation.y=-PH[Math.round(S/PASSO)];g.add(b)}add(g,S)}
+    // placas pretas do patrocinador
+    const mLogo=guarda('patro',()=>{const c=tela(2048,1112),q=c.getContext('2d'),x=new THREE.CanvasTexture(c);q.fillStyle='#000';q.fillRect(0,0,2048,1112);x.encoding=THREE.sRGBEncoding;x.anisotropy=aniso;
+      const k=1840/LOGO_LC.w;q.setTransform(k,0,0,k,(2048-1840)/2,(1112-LOGO_LC.h*k)/2);
+      for(const[cor,d]of LOGO_LC.partes){if(typeof cor=='string')q.fillStyle=cor;else{const[a,b,...v]=cor,g=q.createLinearGradient(0,a,0,b);v.forEach((t,i)=>g.addColorStop(i/(v.length-1),`rgb(${t},${t},${t})`));q.fillStyle=g}q.fill(new Path2D(d),'evenodd')}
+      return new THREE.MeshBasicMaterial({map:x})}),mPt=guarda('patroP',()=>new THREE.MeshStandardMaterial({color:0x08090a,roughness:.65,metalness:.3,envMapIntensity:.4}));
+    for(const P of PLACAS){const[x,z]=ponto(P.s,P.l*P.d),y=chao(x,z).y,ye=lerpA(PY,P.s),[ax,az]=ponto(P.s-26,0),W=6.8,H=3.69,yc=Math.max(y+1.25,ye+1.35)+H/2,g=new THREE.Group(),ro=Math.atan2(ax-x,az-z);
+      const f=new THREE.Mesh(new THREE.PlaneGeometry(W,H),mLogo);f.position.z=.075;g.add(f);const b=new THREE.Mesh(new THREE.BoxGeometry(W+.16,H+.16,.13),mPt);g.add(b);
+      const ch=yc-y+1.6;for(const l of[-1,1]){const p=new THREE.Mesh(new THREE.BoxGeometry(.17,ch,.17),mPt);p.position.set(l*W*.36,-ch/2,-.16);g.add(p);M.obstaculo(x+Math.cos(ro)*l*W*.36,z-Math.sin(ro)*l*W*.36,.18,P.s,'pedra')}
+      g.position.set(x,yc,z);g.rotation.y=ro;b.castShadow=true;add(g,P.s)}
     const portico=(s,txt)=>{const c=tela(1024,128),q=c.getContext('2d');q.fillStyle='#c31d14';q.fillRect(0,0,1024,128);for(let i=0;i<8;i++)for(let j=0;j<4;j++){q.fillStyle=(i+j)%2?'#111':'#eee';q.fillRect(i*32,j*32,32,32);q.fillRect(768+i*32,j*32,32,32)}q.fillStyle='#fff';q.font='italic 800 92px Arial';q.textAlign='center';q.fillText(txt,512,97);
       const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;const gr=new THREE.Group(),mf=new THREE.MeshStandardMaterial({userData:{solta:t},map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:.35,roughness:.4}),mp=new THREE.MeshStandardMaterial({color:0x222428,roughness:.4,metalness:.5});
       const f=new THREE.Mesh(new THREE.BoxGeometry(15,1.5,.4),mf);f.position.y=6;gr.add(f);for(const l of[-7.3,7.3]){const p=new THREE.Mesh(new THREE.BoxGeometry(.5,8,.5),mp);p.position.set(l,2.6,0);gr.add(p)}
