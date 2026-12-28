@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Rally Quatro Estradas</title>
+<meta name="description" content="Corrida 3D de quadriciclo no navegador: gelo, lama, areia e asfalto, com rampas e cinco rivais. Jogue grátis no celular ou no computador.">
+<meta property="og:title" content="Rally Quatro Estradas">
+<meta property="og:description" content="Corrida 3D de quadriciclo no navegador: gelo, lama, areia e asfalto, com rampas e cinco rivais. Jogue grátis no celular ou no computador.">
+<meta property="og:type" content="website">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#12171b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23d3120b'/%3E%3Cpath d='M14 16l16 16-16 16M34 16l16 16-16 16' fill='none' stroke='%23fff' stroke-width='8'/%3E%3C/svg%3E">
+<style>
+:root{--v:#e0261c;--t:#f3f1ec;--f:rgba(10,13,16,.55)}
+html,body{margin:0;height:100%;overflow:hidden;background:#12171b;color:var(--t);font-family:"Barlow Condensed",Arial Narrow,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tela{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:safe center;gap:14px;padding:24px max(24px,8vw);background:linear-gradient(90deg,rgba(8,11,14,.88),rgba(8,11,14,.35));overflow:auto;box-sizing:border-box}
+.tela h1{margin:0;font-size:clamp(46px,9vw,104px);line-height:.86;font-weight:800;font-style:italic;text-transform:uppercase}
+.tela p{margin:0;font-size:20px;line-height:1.4;max-width:34em}
+.teclas{display:grid;grid-template-columns:auto auto;gap:5px 16px;justify-content:start;font-size:18px;margin:0}
+.teclas dt{font-weight:700}.teclas dd{margin:0;opacity:.85}
+.acao{align-self:flex-start;background:var(--v);font-size:26px;font-weight:700;padding:12px 34px;transform:skewX(-8deg)}
+.acao:disabled{background:#555;cursor:wait}
+.sec{align-self:flex-start;background:rgba(255,255,255,.14);font-size:20px;padding:9px 22px;transform:skewX(-8deg)}
+.lin input{width:3.4em;font:700 24px "Barlow Condensed",Arial,sans-serif;text-align:center;padding:6px;color:#fff;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.45)}.lin input:focus{outline:0;border-color:#ffcf4a}
+.canto{position:absolute;top:14px;right:14px;background:#ffcf4a;color:#17191b;font-size:19px;font-weight:700;padding:9px 16px;border-radius:8px}
+#menu h1{margin-top:34px;font-size:clamp(40px,8vw,84px)}
+.grupo{display:flex;flex-direction:column;gap:7px}.grupo h2{margin:0;font-size:18px;font-weight:700}#menu .grupo p{font-size:17px;opacity:.85}
+.ops{display:flex;flex-wrap:wrap;gap:9px}
+.op{display:flex;align-items:center;gap:9px;background:rgba(10,14,18,.6);border:2px solid rgba(255,255,255,.3);border-radius:8px;font-size:19px;font-weight:700;padding:7px 15px 7px 7px;min-height:44px}.op:not(:has(i)){padding-left:15px}
+.op i{width:46px;height:30px;border-radius:5px;flex:none}.op:hover{border-color:#fff}.op[aria-pressed=true]{border-color:#ffcf4a;background:rgba(255,207,74,.2)}
+.ctr summary{cursor:pointer;font-size:18px;font-weight:700}.ctr dl{margin-top:8px}
+#mapam{position:absolute;right:max(20px,7vw);bottom:28px;height:min(46vh,330px)}
+@media (max-height:800px){#titulo br{display:none}#menu h1{font-size:clamp(34px,6vw,60px);margin-top:26px}#menu{gap:11px}}
+
+.lin{flex-wrap:wrap;display:flex;align-items:center;gap:18px;font-size:20px}
+.res{display:grid;grid-template-columns:auto auto;gap:6px 34px;justify-content:start;font-size:24px;margin:0}
+.res dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+@media (max-height:680px){.tela h1{font-size:64px}}
+@media (max-height:480px){.tela{justify-content:flex-start;gap:10px}.tela h1{font-size:44px}.teclas,.tela p{font-size:15px}}
+@media (max-width:600px){#menu{justify-content:flex-start;padding-top:52px}#menu h1{margin-top:12px;font-size:42px}#menu>p{font-size:17px}#mapam{right:16px;top:auto;bottom:12px;height:190px}}
+@media (max-height:480px){#menu{padding-top:14px}#menu h1{font-size:32px!important;margin-top:0!important}#menu>p{display:none}#mapam{top:62px;bottom:auto;height:min(200px,52vh)}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&display=swap">
+</head>
+<body>
+<canvas id="c" aria-label="Jogo de rally 3D"></canvas>
+
+<style>
+#hud{position:fixed;inset:0;z-index:2;pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(5,18,32,.95),0 0 12px rgba(5,18,32,.6)}
+#tempo{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:46px;font-weight:700;line-height:1}
+#tempo.fim{color:#ff5a4a}
+#prog{position:absolute;top:62px;left:50%;transform:translateX(-50%);width:min(320px,44vw);height:5px;background:rgba(255,255,255,.25)}
+#prog i,#vida i{display:block;height:100%;background:var(--t);width:0}
+#nota{position:absolute;top:82px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--f);padding:7px 18px;font-size:25px;font-weight:700;white-space:nowrap;opacity:0;transition:opacity .2s}
+#nota.on{opacity:1}#nota svg{width:36px;height:36px;flex:none}
+#mapa{position:absolute;top:12px;left:12px;width:110px;height:170px}
+#integ{position:absolute;top:12px;right:14px;width:150px;text-align:right;font-size:17px}
+#vida{height:7px;background:rgba(255,255,255,.25);margin-top:4px}
+#painel{position:absolute;right:22px;bottom:18px;text-align:right}
+#vel{font-size:88px;font-weight:800;font-style:italic;line-height:.8}
+#painel small{font-size:19px;margin-left:5px}
+#marcha{display:inline-block;font-size:40px;font-weight:800;margin-right:16px;color:#ffcf4a}
+#rpm{width:230px;height:11px;margin-top:12px;background:rgba(255,255,255,.22);transform:skewX(-18deg);overflow:hidden}
+#rpm i{display:block;height:100%;width:100%;transform-origin:left;background:linear-gradient(90deg,#f3f1ec 65%,#ffcf4a 78%,#e0261c 90%)}
+#rpmn{font-size:16px;margin-top:3px;opacity:.85}
+#posi{position:absolute;top:186px;left:18px;font-weight:800;font-style:italic;line-height:1}#posi b{font-size:58px}#posi span{font-size:26px;opacity:.8}
+@keyframes bate{to{transform:scale(1.13)}}
+#grande{position:absolute;top:34%;left:0;right:0;text-align:center;font-size:clamp(50px,13vw,130px);font-weight:800;font-style:italic}
+#toque{position:fixed;inset:0;z-index:3;pointer-events:none}
+#toque button{position:absolute;pointer-events:auto;touch-action:none;background:rgba(15,19,23,.45);border:2px solid rgba(255,255,255,.35);border-radius:50%;width:76px;height:76px;font-size:17px;font-weight:700}
+#toque button.on{background:rgba(224,38,28,.7)}
+#toque .vol{width:min(84px,21vw);height:min(84px,21vw);bottom:20px;padding:0;border-radius:18px}
+#toque .vol svg{width:70%;height:70%;display:block;margin:auto}
+#toque kbd{position:absolute;right:7px;bottom:4px;font:700 17px "Barlow Condensed",Arial,sans-serif;color:#ffcf4a}@media (pointer:coarse){#toque kbd{display:none}}
+#toque .ped{background:none;border:0;border-radius:12px;padding:0;height:auto;filter:drop-shadow(0 3px 5px rgba(0,0,0,.6));transform-origin:50% 0;transition:transform .06s}
+#toque .ped svg{display:block;width:100%}#toque .ped text{fill:#fff;font-size:17px;font-weight:700;text-anchor:middle}
+#toque .ped.on{background:none;transform:perspective(300px) rotateX(-22deg) scale(.95)}#toque .ped.on .chapa{stroke:#ffcf4a;filter:brightness(1.5)}
+#bac{right:14px;bottom:14px;width:min(74px,18vw)}#bfr{right:calc(24px + min(74px,18vw));bottom:14px;width:min(94px,23vw)}
+#toque .mao{right:calc(24px + min(74px,18vw));bottom:154px;width:min(94px,23vw);height:44px;border-radius:12px;font-size:14px}
+#video{z-index:7;background:rgba(8,11,14,.94)}#filme{max-width:min(100%,900px);max-height:58vh;background:#000;align-self:flex-start;border:2px solid rgba(255,255,255,.3)}
+#toque #grav{display:flex;align-items:center;justify-content:center;gap:6px}#grav i{width:12px;height:12px;border-radius:50%;background:#ff3b2e;flex:none}#toque #grav.on{background:rgba(224,38,28,.75);font-size:16px}#grav.on i{background:#fff;animation:bate .5s infinite alternate}
+#toque .p{width:46px;height:46px;font-size:13px;padding:0}
+#toque [data-a=graf]{font-size:12px;border-color:#ffcf4a;color:#ffcf4a}
+body.toq #painel{left:16px;right:auto;bottom:116px;text-align:left}
+body.toq #vel{font-size:54px}body.toq #rpm{width:130px}body.toq #rpmn{display:none}
+@media (max-width:900px){#nota{top:182px}}
+@media (max-width:600px){#posi{top:134px;left:14px}#posi b{font-size:42px}#posi span{font-size:20px}#mapa{width:74px;height:120px}#integ{width:88px;font-size:14px}#tempo{font-size:36px}#prog{top:52px}#nota{top:228px;font-size:19px}}
+@media (max-height:430px){#nota{top:136px}#toque #grav{top:94px!important;width:92px;height:36px}#posi{top:12px;left:104px}#posi b{font-size:40px}#toque .p{top:48px!important;width:42px;height:42px}#mapa{width:84px;height:130px}}
+</style>
+<div id="hud" hidden>
+  <canvas id="mapa" width="220" height="340"></canvas>
+  <div id="tempo">03:00</div><div id="prog"><i></i></div>
+  <div id="nota"><svg viewBox="0 0 40 40" fill="none" stroke="#ffcf4a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path id="seta" d=""/></svg><span id="notatxt"></span></div>
+  <div id="integ">Integridade <b id="vidan">100%</b><div id="vida"><i></i></div></div>
+  <div id="painel"><span id="marcha">N</span><span id="vel">0</span><small>km/h</small><div id="rpm"><i></i></div><div id="rpmn"></div></div>
+  <div id="posi"><b>6º</b><span>/6</span></div>
+  <div id="grande"></div>
+</div>
+<div id="toque" hidden>
+  <button class="vol" data-k="esq" style="left:14px" aria-label="Virar à esquerda"><svg viewBox="0 0 60 60"><path d="M38 12 18 30l20 18" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg><kbd>A</kbd></button>
+  <button class="vol" data-k="dir" style="left:calc(22px + min(84px,21vw))" aria-label="Virar à direita"><svg viewBox="0 0 60 60"><path d="M22 12l20 18-20 18" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg><kbd>D</kbd></button>
+  <button class="ped" data-k="fr" id="bfr" aria-label="Freio"><svg viewBox="0 0 96 124"><path d="M42 0h12v36H42z" fill="#8d9298"/><rect class="chapa" x="4" y="28" width="88" height="66" rx="12" fill="#a51d15" stroke="#e9e6df" stroke-width="4"/><path d="M20 44h56M20 61h56M20 78h56" stroke="#e9e6df" stroke-width="7" stroke-linecap="round"/><text x="48" y="118">FREIO</text></svg></button>
+  <button class="ped" data-k="ac" id="bac" aria-label="Acelerador"><svg viewBox="0 0 72 150"><path d="M31 0h11v24H31z" fill="#8d9298"/><path class="chapa" d="M22 14h29q9 0 10 9l6 88q1 11-10 11H15q-11 0-10-11l7-88q1-9 10-9z" fill="#1f7a3d" stroke="#e9e6df" stroke-width="4"/><path d="M25 34h23M23 52h27M21 70h31M20 88h33M19 106h35" stroke="#e9e6df" stroke-width="7" stroke-linecap="round"/><text x="36" y="145" style="font-size:14px">ACELERA</text></svg></button>
+  <button data-k="mao" class="mao">FREIO DE MÃO</button>
+  <button class="p" id="grav" style="right:14px;top:124px;width:98px;border-radius:14px" aria-label="Gravar 30 segundos"><i></i><span>GRAVAR</span></button>
+  <button class="p" data-a="cam" style="right:14px;top:70px">CÂM</button>
+  <button class="p" data-a="rep" style="right:66px;top:70px" aria-label="Reposicionar">↺</button>
+  <button class="p" data-a="graf" style="right:170px;top:70px" aria-label="Trocar qualidade gráfica">GRÁF</button>
+  <button class="p" data-a="pausa" style="right:118px;top:70px" aria-label="Pausar">II</button>
+</div>
+
+<div class="tela" id="menu">
+  <button class="qual canto"></button>
+  <h1 id="titulo">Rally <br>no Gelo</h1>
+  <p id="desc"></p>
+  <div class="grupo"><h2>Estrada</h2><div class="ops">
+    <button class="op" data-tema="gelo"><i style="background:linear-gradient(135deg,#eef6fd 0 45%,#5fb1d8 45% 85%,#d3120b 85%)"></i>Gelo</button>
+    <button class="op" data-tema="lama"><i style="background:linear-gradient(135deg,#7f8c98 0 30%,#3f5b2d 30% 58%,#5a3d26 58%)"></i>Lama</button>
+    <button class="op" data-tema="areia"><i style="background:linear-gradient(135deg,#8db6d0 0 28%,#b4542f 28% 55%,#dca765 55%)"></i>Areia</button>
+    <button class="op" data-tema="asfalto"><i style="background:linear-gradient(135deg,#f0a552 0 32%,#6d6a34 32% 55%,#3b3e44 55% 74%,#f2c230 74% 79%,#3b3e44 79%)"></i>Asfalto</button>
+  </div></div>
+  <div class="grupo"><h2>Mapa</h2><div class="ops"><button class="op" data-mapa="serra">Serra</button><button class="op" data-mapa="caracol">Caracol</button><button class="op" data-mapa="saltos">Saltos</button></div>
+    <p id="dmapa"></p></div>
+  <canvas id="mapam" width="220" height="340" aria-label="Desenho do percurso, com as rampas em vermelho"></canvas>
+  <div class="lin"><button class="acao" id="largar" disabled>Montando a serra…</button><button class="sec" id="largrav">Largar gravando 30 s</button></div>
+  <div class="lin"><label for="npi">Pista nº</label><input id="npi" inputmode="numeric" maxlength="4" autocomplete="off"><button class="sec" id="sorteia">Sortear outra</button></div>
+  <details class="ctr"><summary>Controles</summary><dl class="teclas">
+    <dt>W / S</dt><dd>segure para acelerar / frear (pise de novo para a ré)</dd><dt>A / D</dt><dd>virar</dd><dt>Espaço</dt><dd>freio de mão</dd>
+    <dt>G</dt><dd>gravar 30 segundos em vídeo</dd><dt>C</dt><dd>trocar câmera</dd><dt>R</dt><dd>reposicionar na pista</dd><dt>M</dt><dd>som</dd><dt>Esc</dt><dd>pausar</dd>
+  </dl></details>
+</div>
+<div class="tela" id="pausa" hidden><h1>Pausa</h1><button class="acao" id="voltar">Continuar</button><button class="sec" id="reini">Recomeçar</button><button class="sec" id="vervideo2" hidden>Ver o vídeo gravado</button><button class="sec qual"></button></div>
+<div class="tela" id="video" hidden><h1>Seu vídeo</h1><video id="filme" controls playsinline loop></video><p id="msgv"></p><div class="lin"><button class="acao" id="salvav">Salvar vídeo</button><button class="sec" id="novog">Gravar outro</button><button class="sec" id="fechav">Fechar</button></div></div>
+<div class="tela" id="fim" hidden><h1 id="fimt"></h1><p id="fimp"></p><dl class="res" id="res"></dl><p class="npista"></p><button class="acao" id="denovo">Jogar em uma pista nova</button><button class="sec" id="repete">Repetir esta pista</button><button class="sec" id="trocar">Trocar estrada ou mapa</button><button class="sec" id="vervideo" hidden>Ver o vídeo gravado</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="temas.js"></script>
+<script src="mundo.js"></script>
+<script src="carro.js"></script>
+<script src="som.js"></script>
+<script src="gravar.js"></script>
+<script src="jogo.js"></script>
+</body>
+</html>
