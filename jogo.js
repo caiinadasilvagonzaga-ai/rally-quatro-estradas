@@ -143,16 +143,25 @@ let ip=0;const jogar=(x,y,z,vx,vy,vz,vida,tam,cor,a,g=9.8,cresce=0)=>{const p=pp
 let LAMA,AGUA,POEIRA;const FUM=[.12,.12,.13],FAIS=[4,2.2,.7],rr=a=>(Math.random()-.5)*2*a;
 function particulas(dt){for(let i=0;i<NP;i++){const p=pp[i];if(p.v<=0){pS[i]=0;continue}p.v-=dt;p.vy-=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;const k=Math.max(0,p.v/p.v0);pP[i*3]=p.x;pP[i*3+1]=p.y;pP[i*3+2]=p.z;pC[i*4]=p.cor[0];pC[i*4+1]=p.cor[1];pC[i*4+2]=p.cor[2];pC[i*4+3]=p.a*Math.min(1,k*1.6);pS[i]=p.tam*(1+(1-k)*p.cresce)}
   for(const n of['position','cor','tam'])pg.attributes[n].needsUpdate=true}
-function rodasJogam(dt,c0=C,tx=1){const st=c0.st,C=c0;let ac=c0.acu||0;const v=Math.abs(st.vf);if(st.ar||v<1.5&&!st.gaz||st.sup=='ponte')return;ac+=TEMA.joga*tx*dt*(LEVE?22:48)*(.35+st.desl*1.3+sm(4,30,v)+(st.sup=='poca'?1.2:0));
+function rodasJogam(dt,c0=C,tx=1){const st=c0.st,C=c0;let ac=c0.acu||0;const v=Math.abs(st.vf);if(st.ar||st.rio||v<1.5&&!st.gaz||st.sup=='ponte')return;ac+=TEMA.joga*tx*dt*(LEVE?22:48)*(.35+st.desl*1.3+sm(4,30,v)+(st.sup=='poca'?1.2:0));
   const fx=Math.sin(st.h),fz=-Math.cos(st.h),rx=Math.cos(st.h),rz=Math.sin(st.h);
   while(ac>1){ac--;const r=C.rodas[2+(Math.random()*2|0)],f=st.sup=='poca'&&Math.random()<.75,q=f&&Math.random()<.5?C.rodas[Math.random()*2|0]:r,x=st.x+rx*q.x-fx*q.z,z=st.z+rz*q.x-fz*q.z,l=Math.sign(q.x),k=.35+Math.random()*.4,j=f?1+Math.random()*3*(.5+st.funda):rr(.9);
     jogar(x,st.ant+.12,z,st.vx*k+rx*l*j,(f?1.5:1.2)+Math.random()*(1.2+v*.1),st.vz*k+rz*l*j,.45+Math.random()*.5,f?.05+Math.random()*.13:.05+Math.random()*.13,f?AGUA:LAMA,f?.3:.95,9.8,f?1.3:.2);
     if(Math.random()<.25)jogar(x,st.ant+.3,z,st.vx*.4+rr(.6),.7,st.vz*.4+rr(.6),.7,.5,AGUA,.05,0,2.4)}c0.acu=ac}
 
+// travessia de rio: parede de água na entrada, leque nas rodas e esteira atrás
+let noR=0;const BARRO=[.36,.31,.24];
+function respingar(dt){const c=[C,...rivais];for(const k of c){const q=k.st,f=q.rio||0;if(!f){k.rioA=0;continue}if(Math.abs(q.s-st.s)>70)continue;const v=Math.abs(q.vf),fx=Math.sin(q.h),fz=-Math.cos(q.h),rx=Math.cos(q.h),rz=Math.sin(q.h),y=q.ant+TEMA_F*f+.05;
+    if(!k.rioA&&v>6){k.rioA=1;const n=(k===C?1:.4)*(LEVE?60:130);for(let i=0;i<n;i++){const l=rr(1),a=rr(1);jogar(q.x+rx*l*.8+fx*(.9+a*.4),y,q.z+rz*l*.8+fz*(.9+a*.4),q.vx*.45+rx*l*5.5+rr(1),2+Math.random()*(1.5+v*.16),q.vz*.45+rz*l*5.5+rr(1),.6+Math.random()*.6,.05+Math.random()*.13,Math.random()<.6?AGUA:BARRO,.5,9.8,1.1)}
+      if(k===C){S.mergulho(Math.min(1,v/26));shake=Math.max(shake,Math.min(.6,v*.02))}}
+    k.rioN=(k.rioN||0)+dt*(k===C?1:.35)*(LEVE?45:110)*sm(1,14,v)*f;while(k.rioN>1){k.rioN--;const l=Math.random()<.5?-1:1,z=Math.random()*1.7-.7,b=.55+Math.random()*.2;
+      jogar(q.x+rx*l*b-fx*z,y,q.z+rz*l*b-fz*z,q.vx*.35+rx*l*(1.5+Math.random()*3.2),.9+Math.random()*(.8+v*.12),q.vz*.35+rz*l*(1.5+Math.random()*3.2),.4+Math.random()*.45,.035+Math.random()*.1,Math.random()<.55?AGUA:BARRO,.45,9.8,1.2)}}}
+const TEMA_F=.66;
+
 /* ---------- marcas de pneu ---------- */
 const NM=500,mg=new THREE.BufferGeometry(),mP=new Float32Array(NM*12);{const id=[];for(let i=0;i<NM;i++){const a=i*4;id.push(a,a+1,a+2,a+2,a+1,a+3)}mg.setAttribute('position',new THREE.BufferAttribute(mP,3));mg.setIndex(id)}
 const marcas=new THREE.Mesh(mg,new THREE.MeshBasicMaterial({color:0x24435c,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4}));marcas.frustumCulled=false;cena.add(marcas);let im=0,um=[null,null];
-function marcar(){if(st.ar||st.sup=='ponte'){um=[null,null];return}const fx=Math.sin(st.h),fz=-Math.cos(st.h),rx=Math.cos(st.h),rz=Math.sin(st.h);
+function marcar(){if(st.ar||st.rio||st.sup=='ponte'){um=[null,null];return}const fx=Math.sin(st.h),fz=-Math.cos(st.h),rx=Math.cos(st.h),rz=Math.sin(st.h);
   for(let k=0;k<2;k++){const r=C.rodas[2+k],x=st.x+rx*r.x-fx*r.z,z=st.z+rz*r.x-fz*r.z,u=um[k];if(u&&Math.hypot(u.x-x,u.z-z)<.7)continue;const n={x,z,p:[-.12,.12].map(o=>{const a=x+rx*o,b=z+rz*o;return[a,chao(a,b,st.i,12).y+.03,b]})};
     if(u&&Math.hypot(u.x-x,u.z-z)<4){mP.set([...u.p[0],...u.p[1],...n.p[0],...n.p[1]],im*12);im=(im+1)%NM;mg.attributes.position.needsUpdate=true}um[k]=n}}
 
@@ -174,13 +183,13 @@ function clima(dt){const z=ntz(st.s),fim=z<5?inicioZona[z+1]:CHEGADA,f=sm(fim-14
   const L=cl[2];corN.setRGB(...[0,1,2].map(k=>TEMA.nev[k]*L+TEMA.nev[k+3]));cena.fog.color.copy(corN).addScalar(0);cena.fog.color.r+=fl*.35;cena.fog.color.g+=fl*.42;cena.fog.color.b+=fl*.55;cena.fog.density=cl[1];
   M.ceuU.uHor.value.copy(cena.fog.color);M.ceuU.uEsc.value=L;M.ceuU.uFlash.value=fl;hemi.intensity=.72*L*TEMA.hemiF+fl*1.1;sol.intensity=.9*L*TEMA.solF;raio.intensity=fl*3.4;
   M.serras[0].material.color.copy(cena.fog.color).multiplyScalar(.88);M.serras[1].material.color.copy(cena.fog.color).multiplyScalar(.74);
-  M.vento.value=cl[4];pu.uC.value=modoCam==1&&modo!='menu'?cl[0]*TEMA.lente:0;cu.a.value=.26+cl[0]*.34;cu.fl.value=fl;neve.geometry.setDrawRange(0,Math.floor(NC*cl[0]));chuva.geometry.setDrawRange(0,Math.floor(NG*cl[0])*2);
+  M.vento.value=cl[4];pu.uC.value=modoCam==1&&modo!='menu'?Math.max(cl[0]*TEMA.lente,(st.rio||0)*.95):0;cu.a.value=.26+cl[0]*.34;cu.fl.value=fl;neve.geometry.setDrawRange(0,Math.floor(NC*cl[0]));chuva.geometry.setDrawRange(0,Math.floor(NG*cl[0])*2);
   C.feixe.forEach(m=>m.material.uniforms.f.value=(.05+cl[1]*9*(modoCam?.25:1))*TEMA.feixe);M.matAgua.normalMap.offset.set(M.tempo.value*.35*TEMA.corre%1,M.tempo.value*.21*TEMA.corre%1)}
 
 /* ---------- copiloto ---------- */
 const notas=[];
 function montarNotas(){notas.length=0;for(const c of curvas){const l=c.dir>0?'direita':'esquerda',n=c.k>.031?['Curva fechada à '+l,2]:c.k>.022?['Curva média à '+l,1]:['Curva aberta à '+l,0];notas.push({s:c.s,t:n[0]+(c.k>.031?', freia!':''),i:c.dir*(n[1]+1)})}
- for(const e of eventos){const l=e.lado>0?'esquerda':'direita',t={ponte:'Ponte estreita, centraliza!',salto:'Rampa! Acelera e mantém reto',tronco:'Árvore caída, passa pela '+l,pedras:'Pedras, vai pela '+l,buracos:'Buracos na pista',desliza:TEMA.desliza+l,poca:TEMA.poca}[e.tipo];notas.push({s:e.s-(e.tipo=='ponte'?30:e.tipo=='salto'?26:12),t,i:e.tipo=='salto'?9:e.livre?Math.sign(e.livre)*4:0})}
+ for(const e of eventos){const l=e.lado>0?'esquerda':'direita',t={ponte:'Ponte estreita, centraliza!',salto:'Rampa! Acelera e mantém reto',tronco:'Árvore caída, passa pela '+l,pedras:'Pedras, vai pela '+l,buracos:'Buracos na pista',desliza:TEMA.desliza+l,poca:TEMA.poca,rio:'Rio! Entra reto, sem soltar'}[e.tipo];notas.push({s:e.s-(e.tipo=='ponte'?30:e.tipo=='salto'?26:e.tipo=='rio'?e.r+14:12),t,i:e.tipo=='salto'?9:e.livre?Math.sign(e.livre)*4:0})}
  notas.push({s:CHEGADA-170,t:'Reta final, pé embaixo!',i:0});notas.sort((a,b)=>a.s-b.s)}
 montarNotas();
 let inota=0,tnota=0;
@@ -193,7 +202,7 @@ const DUR=180,ctl={ac:0,fr:0,esq:0,dir:0,mao:0};
 let modo='menu',tempo=DUR,vmax=0,modoCam=0,cont=0,ult=0,ttela=0,tfim=0,shake=0,tinv=0,pausado=false,resultado=null;
 const cp=new THREE.Vector3(),ca=new THREE.Vector3(),cv=new THREE.Vector3(),t1=new THREE.Vector3(),t2=new THREE.Vector3();
 function evento(tipo,f,lx,lz){
-  if(tipo=='pouso'&&voo.s!==null&&modo=='corrida'){const d=st.s-voo.s;voo.s=null;if(d>9){voo.max=Math.max(voo.max,d);voo.total+=d;if(tav<=0)aviso('Salto de '+Math.round(d)+' m!',1.3)}}
+  if(tipo=='pouso'&&voo.s!==null&&modo=='corrida'){const d=st.s-voo.s;voo.s=null;if(d>9){voo.max=Math.max(voo.max,d);voo.total+=d;}}
   if(tipo=='marcha')S.marcha(f);
   else if(tipo=='pouso'){S.susp(f);shake=Math.max(shake,Math.min(1,f*.09));for(let i=0;i<26;i++){const r=C.rodas[i%4];jogar(st.x+rr(1),st.y+.1,st.z+rr(1.5),st.vx*.5+rr(4),1+Math.random()*3,st.vz*.5+rr(4),.7,.16,LAMA,.9)}if(f>9)C.dano(f*.4,0,-1.5,'barranco',()=>{})}
   else if(tipo=='batida'){S.batida(f);shake=Math.max(shake,Math.min(1.3,f*.1));const fx=Math.sin(st.h),fz=-Math.cos(st.h),x=st.x+Math.cos(st.h)*lx-fx*lz,z=st.z+Math.sin(st.h)*lx-fz*lz;for(let i=0;i<f*2.2;i++){jogar(x,st.y+.6,z,st.vx*.4+rr(5),1+Math.random()*4,st.vz*.4+rr(5),.3+Math.random()*.4,.035,FAIS,1);jogar(x,st.y+.5,z,rr(3),Math.random()*3,rr(3),.8,.1,LAMA,.9)}}
@@ -286,7 +295,7 @@ function avancar(dt,c=ctl){ // dt já em tempo de jogo
     {let p=null,bd=1e9;for(const r of rivais){const d=Math.hypot(r.st.x-st.x,r.st.z-st.z);if(d<bd){bd=d;p=r}}S.rival(bd,p.st.rpm,lim(((p.st.x-st.x)*Math.cos(st.h)+(p.st.z-st.z)*Math.sin(st.h))/9,-1,1))}
     if(st.s>=CHEGADA)terminar(true);else if(tempo<=0){tempo=0;terminar(false,'Tempo esgotado')}else if(C.vida<=0)terminar(false,'Quadriciclo quebrado')}
   else if(modo=='final'){tfim+=dt/.3;const p=C.piloto(M);if(!resultado.ok||st.s>CHEGADA+90)Object.assign(p,{ac:0,fr:st.vf>1?1:0});else p.ac*=st.vf<20;simular(dt,p);if(tfim>5.2)mostrarFim()}
-  if(modo!='menu'&&modo!='fim'){rodasJogam(dt);for(const r of rivais)if(Math.abs(r.st.s-st.s)<40)rodasJogam(dt,r,.45);marcar();if(C.vida<45&&Math.random()<dt*(60-C.vida)*.6){jogar(st.x+.2,st.y+.7,st.z,st.vx*.5+rr(.4),1.6,st.vz*.5+rr(.4),1.6,.4,FUM,.4,-.6,3)}}
+  if(modo!='menu'&&modo!='fim'){rodasJogam(dt);for(const r of rivais)if(Math.abs(r.st.s-st.s)<40)rodasJogam(dt,r,.45);marcar();respingar(dt);if(C.vida<45&&Math.random()<dt*(60-C.vida)*.6){jogar(st.x+.2,st.y+.7,st.z,st.vx*.5+rr(.4),1.6,st.vz*.5+rr(.4),1.6,.4,FUM,.4,-.6,3)}}
   for(const c of[C,...rivais])for(const s of c.soltas)if(s.vel){s.vel.y-=9.8*dt;s.o.position.addScaledVector(s.vel,dt);s.o.rotation.x+=s.vel.length()*dt*.7;const y=chao(s.o.position.x,s.o.position.z).y+.1;if(s.o.position.y<y){s.o.position.y=y;s.vel.multiplyScalar(.45);s.vel.y=Math.abs(s.vel.y);if(s.vel.length()<.6)s.vel=null}}
   particulas(dt);clima(dt)}
 const vr=new THREE.Vector3();
