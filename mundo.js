@@ -397,7 +397,8 @@ function criarMundo(raiz,leve,R){
       const g=new THREE.Group();for(const l of[-1,1]){const a=q0(S-.2,l*4.65,0),h=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,3,8),mB2);h.position.set(a[0],a[1]+.9,a[2]);g.add(h);const b=new THREE.Mesh(new THREE.PlaneGeometry(.95,.6),mB3);b.position.set(a[0]+l*.48*Math.cos(PH[Math.round(S/PASSO)]),a[1]+2.05,a[2]+l*.48*Math.sin(PH[Math.round(S/PASSO)]));b.rotation.y=-PH[Math.round(S/PASSO)];g.add(b)}add(g,S)}
     // placas pretas do patrocinador
     const mLogo=guarda('patro',()=>{const c=tela(2048,1112),q=c.getContext('2d'),x=new THREE.CanvasTexture(c);q.fillStyle='#000';q.fillRect(0,0,2048,1112);x.encoding=THREE.sRGBEncoding;x.anisotropy=aniso;
-      const im=new Image();im.onload=()=>{q.imageSmoothingQuality='high';const w=1880,h=w*im.height/im.width;q.drawImage(im,(2048-w)/2,(1112-h)/2,w,h);x.needsUpdate=true};im.src=LOGO_LC;
+      const k=1840/LOGO_LC.w;q.setTransform(k,0,0,k,(2048-1840)/2,(1112-LOGO_LC.h*k)/2);
+      for(const[cor,d]of LOGO_LC.partes){if(typeof cor=='string')q.fillStyle=cor;else{const[a,b,...v]=cor,g=q.createLinearGradient(0,a,0,b);v.forEach((t,i)=>g.addColorStop(i/(v.length-1),`rgb(${t},${t},${t})`));q.fillStyle=g}q.fill(new Path2D(d),'evenodd')}
       return new THREE.MeshBasicMaterial({map:x})}),mPt=guarda('patroP',()=>new THREE.MeshStandardMaterial({color:0x08090a,roughness:.65,metalness:.3,envMapIntensity:.4}));
     for(const P of PLACAS){const[x,z]=ponto(P.s,P.l*P.d),y=chao(x,z).y,ye=lerpA(PY,P.s),[ax,az]=ponto(P.s-26,0),W=6.8,H=3.69,yc=Math.max(y+1.25,ye+1.35)+H/2,g=new THREE.Group(),ro=Math.atan2(ax-x,az-z);
       const f=new THREE.Mesh(new THREE.PlaneGeometry(W,H),mLogo);f.position.z=.075;g.add(f);const b=new THREE.Mesh(new THREE.BoxGeometry(W+.16,H+.16,.13),mPt);g.add(b);
